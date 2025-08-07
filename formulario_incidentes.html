@@ -17,16 +17,29 @@
         padding: 0;
     }
     .container {
-        max-width: 700px;
+        max-width: 800px;
         margin: 30px auto;
         background: white;
         box-shadow: 0 4px 10px rgba(0,0,0,0.1);
         border-radius: 10px;
         padding: 20px 30px;
     }
+    .header {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        border-bottom: 2px solid #ddd;
+        padding-bottom: 10px;
+        margin-bottom: 15px;
+    }
+    .header img {
+        width: 60px;
+        height: 60px;
+        object-fit: contain;
+    }
     h2 {
-        text-align: center;
         color: #1e2a38;
+        margin: 0;
     }
     label {
         font-weight: bold;
@@ -69,7 +82,10 @@
 <body>
 
 <div class="container">
-    <h2>Grupo Centinela - Formulario de Incidentes</h2>
+    <div class="header">
+        <img src="imagencorporativa.png" alt="Logo Grupo Centinela">
+        <h2>Grupo Centinela - Formulario de Incidentes</h2>
+    </div>
 
     <form id="incidenteForm">
         <label for="division">División de trabajo:</label>
@@ -121,8 +137,7 @@
 </div>
 
 <script>
-// Número fijo por defecto
-const numeroWhatsAppDefecto = ""; // sin número por defecto
+const urlGoogleScript = "AQUI_PEGA_TU_URL_DEL_SCRIPT"; // URL del Web App de Google
 
 function obtenerDatosFormulario() {
     return {
@@ -133,13 +148,24 @@ function obtenerDatosFormulario() {
         hora: document.getElementById("hora").value,
         ubicacion: document.getElementById("ubicacion").value,
         codigo: document.getElementById("codigo").value,
-        descripcion: document.getElementById("descripcion").value,
-        numeroDestino: document.getElementById("numeroWhatsApp").value.trim() || numeroWhatsAppDefecto
+        descripcion: document.getElementById("descripcion").value
     };
+}
+
+function guardarEnGoogleSheets(datos) {
+    fetch(urlGoogleScript, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+    }).catch(err => {
+        console.error("Error al guardar en Google Sheets", err);
+    });
 }
 
 function enviarWhatsApp() {
     const datos = obtenerDatosFormulario();
+    guardarEnGoogleSheets(datos);
     const mensaje = `*Reporte de Incidente*%0A` +
         `División: ${datos.division}%0A` +
         `Nombre: ${datos.nombre}%0A` +
@@ -155,6 +181,7 @@ function enviarWhatsApp() {
 
 function enviarEmail() {
     const datos = obtenerDatosFormulario();
+    guardarEnGoogleSheets(datos);
     const asunto = encodeURIComponent("Reporte de Incidente");
     const cuerpo = encodeURIComponent(
         `Reporte de Incidente\n` +
@@ -170,29 +197,25 @@ function enviarEmail() {
     window.location.href = `mailto:?subject=${asunto}&body=${cuerpo}`;
 }
 
-async function generarPDF() {
+function generarPDF() {
     const { jsPDF } = window.jspdf;
     const datos = obtenerDatosFormulario();
+    guardarEnGoogleSheets(datos);
     const doc = new jsPDF();
-
     doc.setFontSize(18);
     doc.text("Grupo Centinela - Reporte de Incidente", 20, 20);
-
     doc.setFontSize(12);
     let y = 40;
     for (let [clave, valor] of Object.entries(datos)) {
-        if (clave !== "numeroDestino") { // no incluimos el número de WhatsApp en el PDF
-            doc.text(`${clave}: ${valor}`, 20, y);
-            y += 8;
-        }
+        doc.text(`${clave}: ${valor}`, 20, y);
+        y += 8;
     }
-
     doc.save(`Reporte_Incidente_${datos.fecha}.pdf`);
 }
 
 function generarExcel() {
     const datos = obtenerDatosFormulario();
-    delete datos.numeroDestino; // no incluimos en Excel el número de WhatsApp
+    guardarEnGoogleSheets(datos);
     const hoja = XLSX.utils.json_to_sheet([datos]);
     const libro = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(libro, hoja, "Incidente");
@@ -202,5 +225,3 @@ function generarExcel() {
 
 </body>
 </html>
-
-
